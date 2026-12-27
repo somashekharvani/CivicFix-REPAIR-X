@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated"
+}
+datasource db {
+  provider = "postgresql"
+}
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  name         String
+  role         String // CITIZEN | CONTRACTOR | INSPECTOR | ADMIN
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+model Session {
+  tokenHash String   @id
+  userId    Int
+  expiresAt DateTime
+}
+model RoadSegment {
+  id          Int    @id @default(autoincrement())
+  code        String @unique
+  name        String
+  landmark    String
+  surfaceType String
+  geometry    Json
+  lengthM     Float
+}
+model Contract {
+  id           Int    @id @default(autoincrement())
+  contractRef  String @unique
+  contractorId Int
+  segmentId    Int
+  description  String
+  value        Float
+}
+model Warranty {
+  id                 Int      @id @default(autoincrement())
+  contractId         Int
+  contractorId       Int
+  segmentId          Int
+  startDate          DateTime
+  endDate            DateTime
+  conditions         String
+  coveredRepairTypes String[]
+}
+model Defect {
+  id           Int      @id @default(autoincrement())
+  code         String   @default("")
+  citizenId    Int
+  segmentId    Int?
+  roadName     String
+  landmark     String
+  locationText String
+  lat          Float
+  lng          Float
+  description  String
+  category     String
+  severity     String
+  damageBox    Json
+  reportChecks Json     @default("[]")
+  status       String
+  contractorId Int?
+  warrantyId   Int?
+  warrantyNote String   @default("")
+  reopenCount  Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+model RepairJob {
+  id           Int       @id @default(autoincrement())
+  defectId     Int
+  contractorId Int
+  status       String
+  method       String    @default("")
+  notes        String    @default("")
+  assignedAt   DateTime  @default(now())
+  acceptedAt   DateTime?
+  submittedAt  DateTime?
+}
+model Evidence {
+  id            Int       @id @default(autoincrement())
+  defectId      Int
+  jobId         Int?
+  kind          String // BEFORE | VIEW | AFTER | RECHECK
+  view          String    @default("")
+  accuracyM     Float?
+  uploaderId    Int
+  file          String
+  sha256        String
+  phash         String
+  sizeBytes     Int
+  gpsLat        Float?
+  gpsLng        Float?
+  gpsSource     String
+  captureTime   DateTime?
+  captureSource String
+  uploadedAt    DateTime  @default(now())
+}
+model Verification {
+  id             Int       @id @default(autoincrement())
+  defectId       Int
+  jobId          Int
+  evidenceId     Int
+  outcome        String // VERIFIED | REJECTED | MANUAL_REVIEW
+  confidence     Float
+  checks         Json
+  alignedFile    String?
+  reviewerId     Int?
+  reviewDecision String?
+  reviewNote     String    @default("")
+  reviewedAt     DateTime?
+  createdAt      DateTime  @default(now())
+}
+model Recheck {
+  id          Int       @id @default(autoincrement())
+  defectId    Int
+  jobId       Int
+  day         Int
+  dueDate     DateTime
+  result      String? // INTACT | FAILED
+  note        String    @default("")
+  evidenceId  Int?
+  inspectorId Int?
+  simulated   Boolean   @default(false)
+  recordedAt  DateTime?
+  cancelled   Boolean   @default(false)
+}
+model Claim {
+  id           Int      @id @default(autoincrement())
+  defectId     Int
+  warrantyId   Int
+  contractorId Int
+  status       String // DRAFT | SUBMITTED | ACCEPTED | DISPUTED | RECOVERED
+  claimed      Float
+  accepted     Float    @default(0)
+  disputed     Float    @default(0)
+  recovered    Float    @default(0)
+  note         String   @default("")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+model AuditEvent {
+  id       Int    @id @default(autoincrement())
+  actorId  Int?
+  action   String
+  defectId Int?
+  details  String
+  at       String
+  prevHash String
+  hash     String
+}

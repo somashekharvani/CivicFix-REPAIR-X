@@ -1,0 +1,30 @@
+@import "tailwindcss";
+@theme {
+  --font-sans: Overpass, "Segoe UI", system-ui, sans-serif;
+  --color-navy: #12233f;
+  --color-navy-soft: #dde5f2;
+  --color-green: #156c47;
+  --color-green-soft: #e0f1e8;
+  --color-amber: #8a5300;
+  --color-amber-soft: #fbedcf;
+  --color-red: #a92318;
+  --color-red-soft: #fae3e0;
+  --color-line: #d5dce6;
+  --color-ground: #f2f4f8;
+}
+body { @apply bg-ground text-navy antialiased; }
+h1 { @apply text-3xl font-extrabold leading-tight; }
+h2 { @apply text-lg font-extrabold; }
+.panel { @apply rounded-md border border-line bg-white p-4 sm:p-5; }
+.btn { @apply inline-flex cursor-pointer items-center justify-center rounded bg-green px-4 py-2 font-semibold text-white hover:brightness-110 disabled:cursor-default disabled:opacity-50; }
+.btn.alt { @apply border border-navy bg-white text-navy; }
+.btn.danger { @apply bg-red; }
+input:not([type=checkbox]):not([type=file]), select, textarea { @apply w-full rounded border border-line bg-white px-3 py-2; }
+input[type=file] { max-width: 100%; }
+fieldset, .panel, label { min-width: 0; }
+label > span { @apply mb-1 block text-sm font-semibold; }
+:focus-visible { outline: 3px solid #2f7fd6; outline-offset: 2px; }
+th { @apply border-b-2 border-navy px-3 py-2 text-left text-sm; }
+td { @apply border-b border-line px-3 py-2 align-top; }
+.lane { background: repeating-linear-gradient(90deg, #f4c542 0 14px, transparent 14px 26px); }
+.leaflet-container { font-family: inherit; z-index: 0; }
