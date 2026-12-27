@@ -7,7 +7,8 @@ import multer from "multer";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "./db.ts";
-import { config, ROOT, UPLOADS } from "./config.ts";
+import { config, ROOT } from "./config.ts";
+import { loadFile } from "./storage.ts";
 import { audit, verifyChain } from "./audit.ts";
 import { fail, HttpError } from "./errors.ts";
 import * as S from "./service.ts";
@@ -56,6 +57,7 @@ export function createApp() {
   const app = express();
   const attempts = new Map<string, number[]>();
   app.disable("x-powered-by");
+  app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.set({ "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin" });
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.get("x-repairx") !== "1") return next(new HttpError(403, "Request blocked."));
@@ -69,6 +71,7 @@ export function createApp() {
     res.cookie("rx_session", t, { httpOnly: true, sameSite: "strict", secure: config.secureCookies, maxAge: 12 * 3600_000 });
   };
 
+  app.get("/api/health", (_q, res) => { res.json({ ok: true }); });
   app.get("/api/config", (_q, res) => { res.json({ demo: config.demo, categories: S.CATEGORIES, severities: S.SEVERITIES }); });
   app.post("/api/auth/register", async (req, res) => {
     const b = parse(z.object({ name: text(80).min(2), email: z.email(), password: z.string().min(8).max(100) }), req.body);
@@ -192,7 +195,9 @@ export function createApp() {
     let ok = !!file && !!defectId && (await canSee(u, defectId));
     if (ok && u.role === "CONTRACTOR" && jobId) ok = !!(await db.repairJob.findFirst({ where: { id: jobId, contractorId: u.id } }));
     if (!ok) fail("Photo not found.", 404);
-    res.set("Cache-Control", "private, no-store").sendFile(path.join(UPLOADS, file!), { dotfiles: "allow" });
+    const buf = await loadFile(file!);
+    if (!buf) fail("Photo not found.", 404);
+    res.set({ "Content-Type": "image/jpeg", "Cache-Control": "private, no-store" }).send(buf);
   };
   app.get("/api/evidence/:id/photo", auth(), async (req, res) => {
     const e = await db.evidence.findUnique({ where: { id: Number(req.params.id) || 0 } });

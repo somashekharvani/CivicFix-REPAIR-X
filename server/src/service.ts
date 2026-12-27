@@ -1,11 +1,10 @@
 /** Workflow rules. Every state change goes through here and is audited. */
 import { createHash, randomBytes } from "node:crypto";
-import path from "node:path";
-import { readFile } from "node:fs/promises";
 import sharp, { type Metadata } from "sharp";
 import exifr from "exifr";
 import { db } from "./db.ts";
-import { config, UPLOADS } from "./config.ts";
+import { config } from "./config.ts";
+import { loadFile, saveFile } from "./storage.ts";
 import { audit } from "./audit.ts";
 import { fail } from "./errors.ts";
 import { isDemoPhoto } from "./demo.ts";
@@ -60,7 +59,8 @@ async function findCopies(p: { sha256: string; gray: Gray }) {
   const name = async (e: { defectId: number; kind: string }) => `the ${e.kind.toLowerCase()} photo of defect ${(await db.defect.findUnique({ where: { id: e.defectId } }))?.code}`;
   if (exact) return { exactCopy: `This exact file was already uploaded as ${await name(exact)}.`, lookalike: null };
   for (const e of await db.evidence.findMany()) {
-    const old = await toGray(path.join(UPLOADS, e.file)).catch(() => null);
+    const buf = await loadFile(e.file);
+    const old = buf ? await toGray(buf).catch(() => null) : null;
     if (old && (await nearDuplicate(p.gray, old))) return { exactCopy: null, lookalike: `Nearly the same picture as ${await name(e)}.` };
   }
   return { exactCopy: null, lookalike: null };
@@ -69,7 +69,8 @@ async function findCopies(p: { sha256: string; gray: Gray }) {
 async function storeEvidence(defectId: number, jobId: number | null, kind: string, actor: Actor, u: Upload, p: Awaited<ReturnType<typeof readPhoto>>, view = "") {
   const file = randomBytes(16).toString("hex") + ".jpg";
   // Re-encoding strips metadata and anything hidden in the original file. The hash is of the original.
-  await sharp(u.buffer).rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toFile(path.join(UPLOADS, file));
+  const encoded = await sharp(u.buffer).rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
+  await saveFile(file, encoded);
   const ev = await db.evidence.create({
     data: {
       defectId, jobId, kind, view, accuracyM: p.gps.accuracy, uploaderId: actor.id, file, sha256: p.sha256, phash: await phash(p.gray), sizeBytes: u.buffer.length,
@@ -200,7 +201,9 @@ export async function submitRepair(actor: Actor, jobId: number, method: string, 
   const p = await readPhoto(u);
   const copies = await findCopies(p);
   const first = (await db.evidence.findFirst({ where: { defectId: d.id, kind: "BEFORE" } }))!;
-  const before = await toGray(await readFile(path.join(UPLOADS, first.file)));
+  const beforeBuf = await loadFile(first.file);
+  if (!beforeBuf) fail("Original photo could not be read.", 500);
+  const before = await toGray(beforeBuf!);
   const ev = await storeEvidence(d.id, j.id, "AFTER", actor, u, p);
   await db.repairJob.update({ where: { id: j.id }, data: { method: method.slice(0, 120), notes: notes.slice(0, 500), submittedAt: new Date() } });
   await audit(actor.id, "Repair submitted", d.id, { jobId, method });
@@ -212,7 +215,8 @@ export async function submitRepair(actor: Actor, jobId: number, method: string, 
   let alignedFile: string | null = null;
   if (res.aligned) {
     alignedFile = randomBytes(16).toString("hex") + ".jpg";
-    await sharp(Buffer.from(res.aligned.data), { raw: { width: res.aligned.w, height: res.aligned.h, channels: 1 } }).jpeg().toFile(path.join(UPLOADS, alignedFile));
+    const alignedBuf = await sharp(Buffer.from(res.aligned.data), { raw: { width: res.aligned.w, height: res.aligned.h, channels: 1 } }).jpeg().toBuffer();
+    await saveFile(alignedFile, alignedBuf);
   }
   const v = await db.verification.create({
     data: { defectId: d.id, jobId, evidenceId: ev.id, outcome: res.outcome, confidence: res.confidence, checks: res.checks, alignedFile },

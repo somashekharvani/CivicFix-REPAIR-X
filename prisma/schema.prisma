@@ -151,3 +151,9 @@ model AuditEvent {
   prevHash String
   hash     String
 }
+model StoredFile {
+  name        String   @id
+  data        Bytes
+  contentType String   @default("image/jpeg")
+  createdAt   DateTime @default(now())
+}

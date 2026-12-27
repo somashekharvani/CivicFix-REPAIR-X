@@ -1,0 +1,6 @@
+CREATE TABLE "StoredFile" (
+  "name" TEXT NOT NULL PRIMARY KEY,
+  "data" BYTEA NOT NULL,
+  "contentType" TEXT NOT NULL DEFAULT 'image/jpeg',
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
